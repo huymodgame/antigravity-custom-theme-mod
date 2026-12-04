@@ -959,13 +959,23 @@
 
   function mountBootSequence(forceReplay = false) {
     const st = getState();
+    if (window.__AGY_BOOT_STARTING__) return;
     if (!forceReplay && (!st.bootIntro || window.__AGY_BOOT_PLAYED__)) {
       return;
     }
-    window.__AGY_BOOT_PLAYED__ = true;
+    window.__AGY_BOOT_STARTING__ = true;
     loadLazyModule('boot')
-      .then((fn) => { if (typeof fn === 'function') fn(window.__AGY_INTERNAL__, forceReplay); })
-      .catch(() => {
+      .then((fn) => {
+        if (typeof fn !== 'function') {
+          throw new Error('Lazy Boot module did not expose its initializer');
+        }
+        window.__AGY_BOOT_STARTING__ = false;
+        fn(window.__AGY_INTERNAL__, forceReplay);
+      })
+      .catch((error) => {
+        window.__AGY_BOOT_STARTING__ = false;
+        window.__AGY_BOOT_PLAYED__ = false;
+        console.error('[AgyTheme] Boot Intro failed to start:', error);
         window.__AGY_BOOT_FINISHED__ = true;
         scheduleRevealWhenReady(true);
       });
